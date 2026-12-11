@@ -184,6 +184,16 @@
       #japanMap path.active{stroke:var(--accent);stroke-width:2.2;filter:brightness(1.1)}
       #japanMap path.dim{opacity:.3}
       #japanMap path.match{stroke:var(--gold);stroke-width:2.2}
+      /* 小さい県の透明な当たり判定 / Invisible fat hit-stroke for
+         small prefectures: fully transparent, it only widens the
+         shape's clickable / hoverable outline. It must stay
+         invisible even under the generic hover rule above. */
+      #japanMap path.hit{
+        fill:none;stroke:rgba(0,0,0,0);stroke-width:16;pointer-events:stroke;
+      }
+      #japanMap path.hit:hover,#japanMap path.hit:focus-visible{
+        stroke:rgba(0,0,0,0);stroke-width:16;filter:none;
+      }
       #japanMap text{pointer-events:none;text-anchor:middle;fill:#20302a}
       @media (prefers-color-scheme: dark){#japanMap text{fill:#eef4ef}}
       #japanMap text .map-en{font-family:Georgia,serif}
@@ -459,6 +469,7 @@
       var leaderDot = document.getElementById('leaderDot');
       var legend = document.getElementById('legend');
       var hideTimer = null;
+      var hoverTimer = null, hoverPending = -1;
       var pathEls = [];
       var pinnedIndex = -1;
       var shownIndex = -1;
@@ -481,6 +492,13 @@
       });
 
       // 47県のパスとラベル / The 47 prefecture paths and labels
+      // 当たり判定レイヤー / Hit layer for small prefectures,
+      // appended FIRST so it sits below every visible shape: a
+      // neighbour's real shape always wins on its own land, and
+      // the invisible strokes only catch presses that land a few
+      // pixels off a small shape, out in the sea.
+      var hitLayer = document.createElementNS(SVGNS, 'g');
+      mapSvg.appendChild(hitLayer);
       DATA.forEach(function(d, i){
         var p = document.createElementNS(SVGNS, 'path');
         p.setAttribute('d', d.d);
@@ -488,20 +506,35 @@
         p.setAttribute('tabindex', '0');
         p.setAttribute('role', 'button');
         p.setAttribute('aria-label', d.pref_ja + ' / ' + d.pref_en + '：' + d.wagashi);
+        p.__prefIndex = i;
         // No SVG <title> child here: the browser's built-in title
         // tooltip was a second, duplicate box appearing next to the
         // floating card on hover. The aria-label above keeps the same
         // information available to screen readers.
-        p.addEventListener('mouseenter', function(){ cancelHide(); show(i, false); });
-        p.addEventListener('mouseleave', function(){ scheduleHide(); });
+        p.addEventListener('mouseenter', function(){ onPrefEnter(i); });
+        p.addEventListener('mouseleave', function(){ onPrefLeave(); });
         p.addEventListener('focus', function(){ cancelHide(); show(i, false); });
         p.addEventListener('blur', function(ev){ if (ev.relatedTarget && (tooltip.contains(ev.relatedTarget) || detailCard.contains(ev.relatedTarget))) return; scheduleHide(); });
-        p.addEventListener('click', function(){
-          if (pinnedIndex === i) { pinnedIndex = -1; unshow(); }
-          else { pinnedIndex = i; show(i, true); }
-        });
+        p.addEventListener('click', function(){ pinToggle(i); });
         mapSvg.appendChild(p);
         pathEls.push(p);
+        // 小さい県には透明な太い輪郭 / Small prefectures (bounding
+        // box no larger than Toyama / Ishikawa / Fukui and their
+        // peers) also get an invisible fat outline in the hit
+        // layer, so they can be hovered and pinned without pixel-
+        // perfect aim.
+        var bb = prefBBox(d.d);
+        if (bb && bb[2] * bb[3] <= 2200) {
+          var hp = document.createElementNS(SVGNS, 'path');
+          hp.setAttribute('d', d.d);
+          hp.setAttribute('class', 'hit');
+          hp.setAttribute('aria-hidden', 'true');
+          hp.__prefIndex = i;
+          hp.addEventListener('mouseenter', function(){ onPrefEnter(i); });
+          hp.addEventListener('mouseleave', function(){ onPrefLeave(); });
+          hp.addEventListener('click', function(){ pinToggle(i); });
+          hitLayer.appendChild(hp);
+        }
       });
       DATA.forEach(function(d){
         if (!d.label) return;
@@ -615,6 +648,24 @@
         var M = 12;
         var w = detailCard.offsetWidth, h = detailCard.offsetHeight;
         if (!w || !h) return;
+        // 展開・収縮では位置を変えない / Re-placement after the
+        // card is already on screen (expanding or collapsing via
+        // "...see more", scrolling, resizing, dragging the map)
+        // keeps the spot the card already has, only clamping it
+        // back inside the screen if its new height would push it
+        // out. A card that jumps to a new spot jumps out from
+        // under the reader's cursor — it reads as the card
+        // vanishing, and the mouse-leave that follows closes an
+        // unpinned card. Fresh placement (the candidate scoring
+        // below) runs only for a newly shown prefecture: show()
+        // clears the stored position first.
+        var curX = parseFloat(detailCard.style.left), curY = parseFloat(detailCard.style.top);
+        if (!isNaN(curX) && !isNaN(curY)) {
+          detailCard.style.left = Math.max(M, Math.min(curX, vw - M - w)) + 'px';
+          detailCard.style.top = Math.max(M, Math.min(curY, vh - M - h)) + 'px';
+          drawLeader(ax, ay);
+          return;
+        }
         var GAP = 110;
         var cx = ax - w / 2, cy = ay - h / 2;
         var raw = [
@@ -698,7 +749,81 @@
       function cancelHide(){ if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; } }
       function scheduleHide(){
         cancelHide();
-        hideTimer = setTimeout(function(){ hideTimer = null; unshow(); }, 180);
+        hideTimer = setTimeout(function(){ hideTimer = null; unshow(); }, 600);
+      }
+      // パスの外接矩形 / Bounding box of a path's outline, read
+      // straight from its coordinate list (the outlines use only
+      // absolute move/line commands, so the numbers pair up as
+      // x, y in order).
+      function prefBBox(d){
+        var nums = d.match(/-?\d+\.?\d*/g);
+        if (!nums || nums.length < 2) return null;
+        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (var k = 0; k + 1 < nums.length; k += 2) {
+          var x = parseFloat(nums[k]), y = parseFloat(nums[k + 1]);
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+        return [minX, minY, maxX - minX, maxY - minY];
+      }
+      // クリックで固定・解除 / Pin or unpin a prefecture — shared
+      // by the visible shape and its invisible hit-stroke.
+      function pinToggle(i){
+        cancelPendingHover();
+        if (pinnedIndex === i) { pinnedIndex = -1; unshow(); }
+        else { pinnedIndex = i; show(i, true); }
+      }
+      // 隣県をかすめただけでは切り替えない / Once a prefecture's
+      // card (or, while pinned, its preview) is on screen, moving
+      // onto a different prefecture does not swap the contents
+      // straight away: the mouse has to dwell there for a beat.
+      // Sweeping across a neighbour on the way to the card leaves
+      // the card exactly as it was; entering the card or the
+      // preview cancels the pending swap outright.
+      function cancelPendingHover(){
+        if (hoverTimer) { clearTimeout(hoverTimer); hoverTimer = null; }
+        hoverPending = -1;
+      }
+      function onPrefEnter(i){
+        cancelHide();
+        var cur = pinnedIndex >= 0 ? previewIndex : shownIndex;
+        if (cur === i) { cancelPendingHover(); return; }
+        if (cur >= 0) {
+          if (hoverPending !== i) {
+            cancelPendingHover();
+            hoverPending = i;
+            hoverTimer = setTimeout(function(){
+              hoverTimer = null;
+              var j = hoverPending; hoverPending = -1;
+              if (j >= 0) show(j, false);
+            }, 350);
+          }
+          return;
+        }
+        cancelPendingHover();
+        show(i, false);
+      }
+      function onPrefLeave(){
+        cancelPendingHover();
+        scheduleHide();
+      }
+      // 画面座標の下にある県 / Which prefecture — visible shape or
+      // invisible hit-stroke — lies under a screen point, or -1.
+      // The hover preview floats in the sea next to a shape and
+      // can cover the very outline being tested, so it is made
+      // click-through for the duration of the test.
+      function prefAtPoint(x, y){
+        var el = document.elementFromPoint(x, y);
+        if (el === tooltip) {
+          var prevPE = tooltip.style.pointerEvents;
+          tooltip.style.pointerEvents = 'none';
+          el = document.elementFromPoint(x, y);
+          tooltip.style.pointerEvents = prevPE;
+        }
+        if (el && el.tagName && el.tagName.toLowerCase() === 'path' && typeof el.__prefIndex === 'number') return el.__prefIndex;
+        return -1;
       }
       function hideTip(){
         previewIndex = -1;
@@ -712,10 +837,20 @@
         previewIndex = -1;
         tooltip.classList.remove('show'); tooltip.setAttribute('aria-hidden', 'true');
       }
-      tooltip.addEventListener('mouseenter', cancelHide);
+      tooltip.addEventListener('mouseenter', function(){ cancelHide(); cancelPendingHover(); });
       tooltip.addEventListener('mouseleave', function(){ scheduleHide(); });
-      detailCard.addEventListener('mouseenter', cancelHide);
+      detailCard.addEventListener('mouseenter', function(){ cancelHide(); cancelPendingHover(); });
       detailCard.addEventListener('mouseleave', function(){ if (pinnedIndex < 0) scheduleHide(); });
+      // カード内のクリックは海に届かない / Clicks inside the
+      // detail card never reach the map underneath it. The card
+      // may float over the sea visually, but a press on it — the
+      // "...see more" button, a wagashi or shop link, any part of
+      // the card — is a press on the card only: it is stopped
+      // here, so it can never be read as a click on the blank
+      // sea below (which clears the selection) and never starts
+      // a map drag.
+      detailCard.addEventListener('click', function(ev){ ev.stopPropagation(); cancelHide(); });
+      detailCard.addEventListener('pointerdown', function(ev){ ev.stopPropagation(); });
 
 
       function buildShopNotes(d){
@@ -746,6 +881,7 @@
         }
       }
       function show(i, fromPin){
+        if (fromPin) cancelPendingHover();
         // Pinned: once a prefecture is clicked, its detail card (and
         // leader line) stays put. Hovering/focusing another
         // prefecture shows ONLY that prefecture's small preview —
@@ -766,6 +902,11 @@
           return;
         }
         shownIndex = i;
+        // A newly shown prefecture gets a fresh placement:
+        // clearing the stored position makes placeDetailCard()
+        // run its candidate scoring instead of keeping the
+        // previous prefecture's spot.
+        detailCard.style.left = ''; detailCard.style.top = '';
         var d = DATA[i];
         // Small hover preview: name + wagashi names only, small type.
         document.getElementById('tPrefJa').textContent = d.pref_ja;
@@ -877,7 +1018,16 @@
         else { ja.textContent = '…もっと見る'; en.textContent = ' ...see more'; }
         btn.appendChild(ja); btn.appendChild(en);
       }
-      document.getElementById('dMoreBtn').addEventListener('click', function(){
+      document.getElementById('dMoreBtn').addEventListener('click', function(ev){
+        // "...see more" is a press inside the card, never a
+        // press on the sea under it: stop the click here, drop
+        // any pending auto-hide, and pin the card — a card the
+        // reader is actively expanding stays open until they
+        // click the blank sea or another prefecture, exactly
+        // like a card pinned by clicking the prefecture itself.
+        if (ev) ev.stopPropagation();
+        cancelHide();
+        if (shownIndex >= 0) pinnedIndex = shownIndex;
         var collapseEl = document.getElementById('dCollapse');
         var wagashiEl = document.getElementById('dWagashi');
         var nowCollapsed = collapseEl.classList.toggle('is-collapsed');
@@ -923,41 +1073,18 @@
       }, { passive: true });
 
       // 地図の空き地（海）を押すと選択解除 / Click the sea or empty map area to clear the selection
-      function clearSelection(){ pinnedIndex = -1; hideTip(); unshow(); }
+      function clearSelection(){ cancelPendingHover(); pinnedIndex = -1; hideTip(); unshow(); }
       // Only a press that started on blank sea/empty area may
       // clear the selection. pressOnPath is recorded on every
-      // pointerdown below: if a press began on a prefecture, a
-      // click that reports the holder/svg/sizer as its target
-      // (pointer-capture retargeting, a press released just off
-      // the shape) must not wipe out the pinned prefecture.
+      // pointerdown inside the map (see the drag handler below):
+      // if a press began on a prefecture, a click that reports
+      // the holder/svg/sizer as its target (pointer-capture
+      // retargeting, a press released just off the shape) must
+      // not wipe out the pinned prefecture.
       var pressOnPath = false;
       mapSvg.addEventListener('click', function(ev){ if (ev.target === mapSvg && !pressOnPath) clearSelection(); });
       mapHolder.addEventListener('click', function(ev){ if (ev.target === mapHolder && !pressOnPath) clearSelection(); });
       document.getElementById('mapSizer').addEventListener('click', function(ev){ if (ev.target === this && !pressOnPath) clearSelection(); });
-
-      // ページのどこでも空き地を押すと閉じる / Clicking any blank
-      // area of the page — not just the map's sea — also clears
-      // the selection, so the pinned card can be dismissed even
-      // after the map has scrolled away. Clicks on the card
-      // itself, on the hover preview, on a prefecture, or on any
-      // control (links, buttons, the search box, the size slider)
-      // never clear it, and neither does a press that began on a
-      // prefecture (pressOnPath is refreshed for presses anywhere
-      // on the page, not only inside the map frame).
-      document.addEventListener('pointerdown', function(ev){
-        pressOnPath = !!(ev.target && ev.target.closest && ev.target.closest('#japanMap path'));
-      }, true);
-      document.addEventListener('click', function(ev){
-        if (pinnedIndex < 0) return;
-        var t = ev.target;
-        if (!t || !t.closest) return;
-        if (t.closest('#detailCard')) return;
-        if (t.closest('.tooltip')) return;
-        if (t.closest('#japanMap path')) return;
-        if (t.closest('a, button, input, select, textarea, label, [role="button"]')) return;
-        if (pressOnPath) return;
-        clearSelection();
-      });
 
       // 地図のサイズ調整 / Map size controls (slider, + / −, reset)
       var DEFAULT_SIZE = 150, MIN_SIZE = 50, MAX_SIZE = 200;
@@ -1007,15 +1134,26 @@
       // real drag, the following click is suppressed (capture
       // phase) so dragging does not pin/unpin a prefecture or
       // clear the selection.
-      var dragState = null, suppressNextClick = false;
+      var dragState = null, suppressNextClick = false, dragReleasePref = -1;
       mapHolder.addEventListener('click', function(ev){
-        if (suppressNextClick) { suppressNextClick = false; ev.stopPropagation(); ev.preventDefault(); }
+        if (!suppressNextClick) return;
+        suppressNextClick = false;
+        ev.stopPropagation(); ev.preventDefault();
+        // After a drag, only a click that lands on blank area is
+        // swallowed. One that lands on a prefecture shape still
+        // counts as a click on that prefecture and pins it: the
+        // prefecture was recorded at pointer-up (dragReleasePref),
+        // because pointer capture retargets this click to the
+        // holder, so it would never reach the shape itself.
+        var j = dragReleasePref; dragReleasePref = -1;
+        if (j >= 0) pinToggle(j);
       }, true);
       mapHolder.addEventListener('pointerdown', function(ev){
         if (ev.button != null && ev.button !== 0) return;
-        if (ev.target && ev.target.closest && ev.target.closest('.tooltip')) return;
+        if (ev.target && ev.target.closest && (ev.target.closest('.tooltip') || ev.target.closest('#detailCard'))) return;
         pressOnPath = !!(ev.target && ev.target.tagName && ev.target.tagName.toLowerCase() === 'path');
-        dragState = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, px: panX, py: panY, moved: false };
+        dragState = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, px: panX, py: panY, moved: false,
+          startPref: (ev.target && typeof ev.target.__prefIndex === 'number') ? ev.target.__prefIndex : -1 };
         // Do NOT capture the pointer here. Capturing on
         // pointerdown retargets the click that follows to the
         // map holder, so a plain click on a prefecture never
@@ -1042,13 +1180,30 @@
       });
       function endDrag(ev){
         if (!dragState || (ev && ev.pointerId !== dragState.id)) return;
-        var wasMoved = dragState.moved;
+        var st = dragState;
         dragState = null;
         mapHolder.classList.remove('is-dragging');
-        if (wasMoved) {
+        if (st.moved) {
           suppressNextClick = true;
-          setTimeout(function(){ suppressNextClick = false; }, 350);
+          // Where did the press end up? A short nudge that began
+          // on a prefecture still counts as a click on that
+          // prefecture; a longer drag counts for the prefecture
+          // under the release point, if there is one. The
+          // capture-phase click handler above acts on this.
+          var dist = Math.abs(ev.clientX - st.sx) + Math.abs(ev.clientY - st.sy);
+          if (dist < 18 && st.startPref >= 0) dragReleasePref = st.startPref;
+          else dragReleasePref = prefAtPoint(ev.clientX, ev.clientY);
+          setTimeout(function(){ suppressNextClick = false; dragReleasePref = -1; }, 350);
           if (shownIndex >= 0) positionCard(shownIndex);
+        } else if (ev.type === 'pointerup' && st.startPref >= 0) {
+          // The press began on a prefecture but was released just
+          // off the shape, so the browser aims the click at the
+          // svg/holder instead of the prefecture and nothing would
+          // get pinned. Count it as a click on the pressed
+          // prefecture. (If the release is still on the shape or
+          // its hit-stroke, prefAtPoint says so and the natural
+          // click does the pinning instead.)
+          if (prefAtPoint(ev.clientX, ev.clientY) !== st.startPref) pinToggle(st.startPref);
         }
       }
       mapHolder.addEventListener('pointerup', endDrag);
