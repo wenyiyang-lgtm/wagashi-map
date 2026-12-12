@@ -592,7 +592,13 @@
         });
       }
       function toggleNationalMini(idx, btn, seg, jpName){
-        if (nationalMiniIndex === idx) { closeNationalMini(); return; }
+        if (nationalMiniIndex === idx) {
+          closeNationalMini();
+          // The card shrank: keep it in the right-hand blank
+          // space and redraw its leader line.
+          if (shownIndex === NATIONAL_INDEX) placeDetailCard();
+          return;
+        }
         var item = NATIONAL_ITEMS[idx];
         if (!item || !nationalMini) return;
         nationalMiniIndex = idx;
@@ -609,6 +615,10 @@
           b.setAttribute('aria-expanded', b === btn ? 'true' : 'false');
         });
         nationalMini.hidden = false;
+        // The card grew: re-place it so it stays fully on
+        // screen in the right-hand blank space, with its
+        // leader line redrawn, before scrolling inside it.
+        if (shownIndex === NATIONAL_INDEX) placeDetailCard();
         // Bring the small card into view inside the detail card
         // only — the page itself does not scroll.
         var cr = detailCard.getBoundingClientRect();
@@ -623,12 +633,14 @@
         ev.stopPropagation();
         var b = nationalMiniBtn;
         closeNationalMini();
+        if (shownIndex === NATIONAL_INDEX) placeDetailCard();
         if (b) b.focus();
       });
       detailCard.addEventListener('keydown', function(ev){
         if (ev.key === 'Escape' && nationalMiniIndex >= 0) {
           var b = nationalMiniBtn;
           closeNationalMini();
+          if (shownIndex === NATIONAL_INDEX) placeDetailCard();
           if (b) b.focus();
         }
       });
@@ -733,8 +745,10 @@
       // the map, to wherever the card was placed.
       function positionCard(i, skipLeader){
         // The nationwide card has no prefecture anchor and no
-        // small preview: only the detail card is placed, next
-        // to its button (see placeDetailCard).
+        // small preview: only the detail card is placed, in
+        // the blank space to the right of the map, with the
+        // dashed leader line stretching from its button (see
+        // placeDetailCard).
         if (i === NATIONAL_INDEX) { if (!skipLeader) placeDetailCard(); return; }
         var d = DATA[i];
         var r = mapHolder.getBoundingClientRect();
@@ -803,28 +817,52 @@
       function placeDetailCard(){
         if (!detailCard.classList.contains('show') || shownIndex < 0) return;
         if (shownIndex === NATIONAL_INDEX) {
-          // The nationwide card sits just below its button in
-          // the map's top-left corner (above it when below does
-          // not fit), clamped fully inside the screen like a
-          // prefecture card; expanding, scrolling or resizing
-          // keeps the spot it already has. The leader line runs
-          // from the button to the card.
+          // 全国カードは地図の右側の空きスペースへ / The
+          // nationwide card sits in the blank space to the
+          // right of the map — the reserved right-hand column —
+          // never on top of the map, and the red dashed leader
+          // line stretches from the button's right edge across
+          // to the card, like a prefecture's leader line. The
+          // card's top starts level with the button; expanding,
+          // scrolling or resizing keeps that height (only
+          // clamped back inside the screen), while its left
+          // edge always follows the right-hand blank space, so
+          // resizing keeps it off the map. Where there is no
+          // room to the right of the map (narrow screens, where
+          // the layout is a single column), the card falls back
+          // to just below its button (above it when below does
+          // not fit), with the leader line from the button's
+          // bottom edge, as before.
           var nvw = window.innerWidth, nvh = window.innerHeight, nM = 12;
           var nw = detailCard.offsetWidth, nh = detailCard.offsetHeight;
           if (!nw || !nh) return;
           var br = nationalBtn.getBoundingClientRect();
-          var nCurX = parseFloat(detailCard.style.left), nCurY = parseFloat(detailCard.style.top);
-          if (isNaN(nCurX) || isNaN(nCurY)) {
-            nCurX = br.left;
-            nCurY = br.bottom + 10;
-            if (nCurY + nh > nvh - nM && br.top - 10 - nh >= nM) nCurY = br.top - 10 - nh;
+          var holderR = mapHolder.getBoundingClientRect();
+          var panelEl = document.querySelector('.map-panel');
+          var panelR = panelEl ? panelEl.getBoundingClientRect() : holderR;
+          var nCurY = parseFloat(detailCard.style.top);
+          if (holderR.right + nM + nw <= nvw - nM) {
+            // Right-hand blank space fits the whole card: place
+            // it there, at least a margin clear of the map
+            // frame, preferring the reserved column's left edge.
+            var nX = Math.max(holderR.right + nM,
+              Math.min(panelR.right + 22, nvw - nM - nw));
+            if (isNaN(nCurY)) nCurY = br.top;
+            detailCard.style.left = nX + 'px';
+            detailCard.style.top = Math.max(nM, Math.min(nCurY, nvh - nM - nh)) + 'px';
+            drawLeader(br.right, br.top + br.height / 2);
+          } else {
+            if (isNaN(nCurY)) {
+              nCurY = br.bottom + 10;
+              if (nCurY + nh > nvh - nM && br.top - 10 - nh >= nM) nCurY = br.top - 10 - nh;
+            }
+            detailCard.style.left = Math.max(nM, Math.min(br.left, nvw - nM - nw)) + 'px';
+            detailCard.style.top = Math.max(nM, Math.min(nCurY, nvh - nM - nh)) + 'px';
+            var cardTop = parseFloat(detailCard.style.top);
+            var anchorY = cardTop >= br.bottom ? br.bottom
+              : (cardTop + nh <= br.top ? br.top : br.bottom);
+            drawLeader(br.left + br.width / 2, anchorY);
           }
-          detailCard.style.left = Math.max(nM, Math.min(nCurX, nvw - nM - nw)) + 'px';
-          detailCard.style.top = Math.max(nM, Math.min(nCurY, nvh - nM - nh)) + 'px';
-          var cardTop = parseFloat(detailCard.style.top);
-          var anchorY = cardTop >= br.bottom ? br.bottom
-            : (cardTop + nh <= br.top ? br.top : br.bottom);
-          drawLeader(br.left + br.width / 2, anchorY);
           return;
         }
         var d = DATA[shownIndex];
