@@ -133,6 +133,8 @@
       .map-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
       .map-head h2{font-size:19px;margin:0;font-weight:700}
       .map-head h2 .en{font-size:.78em;color:var(--ink-soft);font-weight:400}
+      .map-hint{margin:4px 0 0;font-size:13px;color:var(--ink-soft);line-height:1.5}
+      .map-hint .en{font-size:12.5px}
       .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 4px;font-size:13px;color:var(--ink-soft)}
       .legend span{display:inline-flex;align-items:center;gap:6px}
       .legend .en{font-size:12px}
@@ -414,6 +416,7 @@
             <div class="map-head">
               <h2><span class="ja" lang="ja">日本地図</span> <span class="en" lang="en">Map of Japan</span></h2>
             </div>
+            <p class="map-hint"><span class="ja" lang="ja">都道府県をクリックすると、代表和菓子が見られます</span> / <span class="en" lang="en">Click a prefecture to see its signature wagashi</span></p>
             <div class="size-controls" role="group" aria-label="地図のサイズ / Map size">
               <span class="sc-label"><span class="ja" lang="ja">地図のサイズ</span> <span class="en" lang="en">Map size</span></span>
               <button class="sc-btn" id="sizeMinus" type="button" aria-label="小さくする / Smaller">−</button>
