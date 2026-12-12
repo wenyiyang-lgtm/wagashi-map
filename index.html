@@ -565,11 +565,14 @@
       // the nationwide classics with no single home prefecture,
       // shown in the same detail card as a prefecture when the
       // button in the map's top-left corner is clicked. It is
-      // not one of the 47 prefectures: it has no map shape and
-      // is not part of the search index, so the map, the 47
-      // prefectures' data and the search stay exactly as they
-      // were. NATIONAL_INDEX is the selection index used for it
-      // alongside the prefecture indices.
+      // not one of the 47 prefectures and has no map shape, but
+      // its 17 items are part of the search index (see the
+      // search section below): each is searchable by its
+      // Japanese name, romaji and English, its result starts
+      // with 全国, and clicking it opens this card with that
+      // item's small introduction card. NATIONAL_INDEX is the
+      // selection index used for it alongside the prefecture
+      // indices.
       var NATIONAL_INDEX = DATA.length;
       var nationalBtn = document.getElementById('nationalBtn');
       var NATIONAL = {
@@ -1945,6 +1948,7 @@
       // spellings of one word normalize to the same string.
       var KANA_READINGS = {
         "北海道":"ほっかいどう","青森":"あおもり","岩手":"いわて","宮城":"みやぎ","秋田":"あきた","山形":"やまがた","福島":"ふくしま","茨城":"いばらき","栃木":"とちぎ","群馬":"ぐんま","埼玉":"さいたま","千葉":"ちば","東京":"とうきょう","神奈川":"かながわ","新潟":"にいがた","富山":"とやま","石川":"いしかわ","福井":"ふくい","山梨":"やまなし","長野":"ながの","岐阜":"ぎふ","静岡":"しずおか","愛知":"あいち","三重":"みえ","滋賀":"しが","京都":"きょうと","大阪":"おおさか","兵庫":"ひょうご","奈良":"なら","和歌山":"わかやま","鳥取":"とっとり","島根":"しまね","岡山":"おかやま","広島":"ひろしま","山口":"やまぐち","徳島":"とくしま","香川":"かがわ","愛媛":"えひめ","高知":"こうち","福岡":"ふくおか","佐賀":"さが","長崎":"ながさき","熊本":"くまもと","大分":"おおいた","宮崎":"みやざき","鹿児島":"かごしま","沖縄":"おきなわ",
+        "全国":"ぜんこく","桜餅":"さくらもち","柏餅":"かしわもち","花見団子":"はなみだんご","三色団子":"さんしょくだんご","花びら餅":"はなびらもち","うぐいす餅":"うぐいすもち","落雁":"らくがん","甘納豆":"あまなっとう","今川焼き":"いまがわやき","月見団子":"つきみだんご","たい焼き":"たいやき","いちご大福":"いちごだいふく",
         "蕨餅":"わらびもち","蕨粉":"わらびこ","蕨":"わらび","御手洗団子":"みたらしだんご","銅鑼焼":"どらやき","どら焼き":"どらやき","水ようかん":"みずようかん","水羊羹":"みずようかん","羊羹":"ようかん","饅頭":"まんじゅう","まんぢゅう":"まんじゅう","煎餅":"せんべい","最中":"もなか","団子":"だんご","大福":"だいふく","外郎":"ういろう","軽羹":"かるかん","餅":"もち",
         "五勝手屋":"ごかってや","久慈良餅":"くじらもち","南部煎餅":"なんぶせんべい","萩の月":"はぎのつき","家傳ゆべし":"かでんゆべし","吉原殿中":"よしわらでんちゅう","宮乃餅":"みやのもち","磯部煎餅":"いそべせんべい","旅がらす":"たびがらす","草加煎餅":"そうかせんべい","十万石饅頭":"じゅうまんごくまんじゅう","芋羊羹":"いもようかん","人形焼":"にんぎょうやき","豆大福":"まめだいふく","久寿餅":"くずもち","鳩":"はと","笹団子":"ささだんご","月世界":"つきせかい","柴舟":"しばふね","羽二重餅":"はぶたえもち","羽二重":"はぶたえ","桔梗信玄餅":"ききょうしんげんもち","信玄餅":"しんげんもち","栗鹿の子":"くりかのこ","鹿の子":"かのこ","栗きんとん":"くりきんとん","安倍川餅":"あべかわもち","赤福餅":"あかふくもち","生八橋":"なまやつはし","阿闍梨餅":"あじゃりもち","練切":"ねりきり","粟おこし":"あわおこし","岩おこし":"いわおこし","雷おこし":"かみなりおこし","瓦煎餅":"かわらせんべい","炭酸煎餅":"たんさんせんべい","御城之口餅":"おしろのくちもち","柚もなか":"ゆずもなか","大風呂敷":"おおぶろしき","因幡の白うさぎ":"いなばのしろうさぎ","打吹公園団子":"うつぶきこうえんだんご","菜種の里":"なたねのさと","小男鹿":"さおしか","名物かまど":"めいぶつかまど","和三盆":"わさんぼん","一六":"いちろく","坊っちゃん団子":"ぼっちゃんだんご","博多通りもん":"はかたとおりもん","通りもん":"とおりもん","鶏卵素麺":"けいらんそうめん","小城羊羹":"おぎようかん","丸ぼうろ":"まるぼうろ",
         "金萬":"きんまん","薄皮饅頭":"うすかわまんじゅう","水戸の梅":"みとのうめ","焼きまんじゅう":"やきまんじゅう","志ほせ饅頭":"しほせまんじゅう","大手まんぢゅう":"おおてまんじゅう","本ノ字饅頭":"ほんのじまんじゅう","加治木饅頭":"かじきまんじゅう","加治木まんじゅう":"かじきまんじゅう","白玉饅頭":"しらたままんじゅう","金長まんじゅう":"きんちょうまんじゅう","桃カステラ":"ももかすてら","臼杵煎餅":"うすきせんべい","桐葉菓":"とうようか","筑紫もち":"つくしもち","梅ヶ枝餅":"うめがえもち","下鴨":"しもがも","下鴨神社":"しもがもじんじゃ","神社":"じんじゃ","太宰府天満宮":"だざいふてんまんぐう","四天王寺":"してんのうじ","釣鐘":"つりがね","村雨":"むらさめ","時雨":"しぐれ","志ぐれ":"しぐれ","みすゞ飴":"みすずあめ","大あんまき":"おおあんまき","へんば餅":"へんばもち","金鍔":"きんつば","よもぎ餅":"よもぎもち","京菓子":"きょうがし","栗":"くり","梅":"うめ"
@@ -2043,14 +2047,36 @@
         }
         return false;
       }
+      function searchForm(hay){
+        var kana = normKana(hay);
+        return { kana: kana, loose: looseKana(kana), latin: normLatin(hay), raw: normRaw(hay) };
+      }
       // Pre-built search index per prefecture (kana form, loose kana form, latin form).
       // The Uiro note text is indexed for Aichi (23) and Yamaguchi (35) so that
       // わらび餅 / 蕨餅 — mentioned in that note — can be found too.
       var SEARCH_FORMS = DATA.map(function(d){
         var hay = [d.pref_ja, d.pref_en, d.wagashi, d.shop_notes, d.desc_en || '', d.region, d.region_en].join('\n');
         if (d.jis === 35 || d.jis === 23) hay += '\n名古屋や小田原のういろうは原料に米粉を使うので、ずっしりとした重厚感があり、お米の優しい甘みを感じます。そのもっちり感はお餅に近く、楊枝や包丁で綺麗に切るのが大変なほどです。一方、山口のういろうは蕨粉を使い、澄んで透き通っています。まるでわらび餅のようなプルプル食感で、水ようかんのようにツルっとした口当たりが特徴です。楊枝で綺麗に切れます。Yamaguchi Uiro uses warabi bracken starch, jiggly like warabi mochi, smooth like mizu yokan. Nagoya and Odawara Uiro use rice flour.';
-        var kana = normKana(hay);
-        return { kana: kana, loose: looseKana(kana), latin: normLatin(hay), raw: normRaw(hay) };
+        return searchForm(hay);
+      });
+      // 全国17種の検索索引 / Search index for the 17 nationwide
+      // classics, one entry per item in list order. Each item is
+      // searchable by its Japanese name (kanji and kana), its
+      // romaji and its English — the name as shown, plus the
+      // words of its own Japanese and English introduction, the
+      // same way a prefecture is searchable by its notes. The
+      // name-only form is kept apart so a hit on the item's own
+      // name can be shown first, ahead of the prefecture hits,
+      // while a hit that only matches inside an introduction
+      // follows them instead of flooding the top of the list.
+      var NATIONAL_SEGS = NATIONAL.wagashi.split('、');
+      var NATIONAL_NAME_FORMS = NATIONAL_SEGS.map(function(seg){
+        return searchForm(['全国', 'Nationwide', seg].join('\n'));
+      });
+      var NATIONAL_FORMS = NATIONAL_SEGS.map(function(seg, si){
+        return searchForm(['全国', 'Nationwide', seg,
+          NATIONAL.pref_ja, NATIONAL.pref_en, 'Nationwide Classics',
+          NATIONAL_ITEMS[si].ja, NATIONAL_ITEMS[si].en].join('\n'));
       });
       function termMatches(form, term){
         var tr = normRaw(term);
@@ -2074,23 +2100,35 @@
         pathEls.forEach(function(p){ p.classList.remove('match'); });
         if (!kw) { results.classList.remove('show'); return; }
         var terms = kw.split(/[\s\u3000]+/).filter(function(x){ return x.length > 0; });
-        var hits = [];
-        DATA.forEach(function(d, i){
-          var ok = terms.length > 0;
-          for (var ti = 0; ti < terms.length; ti++){ if (!termMatches(SEARCH_FORMS[i], terms[ti])) { ok = false; break; } }
-          if (ok) hits.push(i);
-        });
-        if (!hits.length){
+        function allTermsMatch(form, fuzzy){
+          if (!terms.length) return false;
+          for (var ti = 0; ti < terms.length; ti++){
+            if (termMatches(form, terms[ti])) continue;
+            if (fuzzy && termFuzzy(form, terms[ti])) continue;
+            return false;
+          }
+          return true;
+        }
+        // 全国17種と47都道府県を一緒に探す / The 17 nationwide
+        // classics are searched together with the 47
+        // prefectures: an item whose own name matches comes
+        // first, then the prefecture hits, then an item that
+        // only matches inside its introduction.
+        var natNameHits = [], natHits = [], hits = [];
+        function collectHits(fuzzy){
+          natNameHits = []; natHits = []; hits = [];
+          NATIONAL_SEGS.forEach(function(seg, si){
+            if (allTermsMatch(NATIONAL_NAME_FORMS[si], fuzzy)) natNameHits.push(si);
+            else if (allTermsMatch(NATIONAL_FORMS[si], fuzzy)) natHits.push(si);
+          });
           DATA.forEach(function(d, i){
-            var ok = terms.length > 0;
-            for (var ti = 0; ti < terms.length; ti++){
-              if (!termMatches(SEARCH_FORMS[i], terms[ti]) && !termFuzzy(SEARCH_FORMS[i], terms[ti])) { ok = false; break; }
-            }
-            if (ok) hits.push(i);
+            if (allTermsMatch(SEARCH_FORMS[i], fuzzy)) hits.push(i);
           });
         }
+        collectHits(false);
+        if (!natNameHits.length && !natHits.length && !hits.length) collectHits(true);
         results.classList.add('show');
-        if (!hits.length) {
+        if (!natNameHits.length && !natHits.length && !hits.length) {
           var p = document.createElement('div');
           p.className = 'no-result';
           var ja = document.createElement('span'); ja.className = 'ja'; ja.setAttribute('lang','ja');
@@ -2101,6 +2139,31 @@
           results.appendChild(p);
           return;
         }
+        function appendNationalResult(si){
+          var b = document.createElement('button');
+          b.type = 'button';
+          var w = document.createElement('span'); w.className = 'w';
+          var wja = document.createElement('span'); wja.className = 'ja'; wja.setAttribute('lang','ja');
+          wja.textContent = '全国 — ' + NATIONAL_SEGS[si];
+          var wen = document.createElement('span'); wen.className = 'en'; wen.setAttribute('lang','en');
+          wen.textContent = ' Nationwide';
+          w.appendChild(wja); w.appendChild(wen);
+          var s = document.createElement('span'); s.className = 's ja'; s.setAttribute('lang','ja');
+          s.textContent = NATIONAL_ITEMS[si].ja;
+          b.appendChild(w); b.appendChild(s);
+          b.addEventListener('click', function(){
+            // 全国のカードを開き、その和菓子の小さな紹介カードも開く /
+            // Open the nationwide card with this item's own
+            // small introduction card already open in it.
+            pinnedIndex = NATIONAL_INDEX; show(NATIONAL_INDEX, true);
+            var itemBtns = document.querySelectorAll('#dWagashi .wagashi-item');
+            if (itemBtns[si]) itemBtns[si].click();
+            nationalBtn.scrollIntoView({block:'nearest', behavior:'smooth'});
+            setTimeout(function(){ if (shownIndex === NATIONAL_INDEX) positionCard(NATIONAL_INDEX); }, 400);
+          });
+          results.appendChild(b);
+        }
+        natNameHits.forEach(appendNationalResult);
         hits.forEach(function(i){
           pathEls[i].classList.add('match');
           var d = DATA[i];
@@ -2122,6 +2185,7 @@
           });
           results.appendChild(b);
         });
+        natHits.forEach(appendNationalResult);
       }
       q.addEventListener('input', doSearch);
       document.getElementById('clearBtn').addEventListener('click', function(){
