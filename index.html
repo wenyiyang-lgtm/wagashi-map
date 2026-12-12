@@ -134,6 +134,27 @@
       }
       .map-holder.is-dragging{cursor:grabbing}
       .map-holder.is-dragging *{user-select:none}
+      /* 全国的に代表する和菓子 / Nationwide classics button —
+         sits in the top-left corner of the map frame, over the
+         sea. It is its own layer above the map: pressing it
+         never drags the map and never counts as a press on the
+         sea underneath. */
+      .national-btn{
+        position:absolute;left:12px;top:12px;z-index:9;
+        max-width:calc(100% - 24px);padding:10px 14px;border-radius:12px;cursor:pointer;
+        border:1.5px solid var(--accent);background:var(--panel);color:var(--accent);
+        box-shadow:var(--shadow);font-weight:700;font-size:16px;line-height:1.35;text-align:left;
+      }
+      .national-btn .en{display:block;font-weight:400;font-size:12.5px;color:var(--ink-soft)}
+      .national-btn:hover,.national-btn:focus-visible,.national-btn[aria-pressed="true"]{
+        background:var(--accent);color:var(--accent-ink);
+      }
+      .national-btn:hover .en,.national-btn:focus-visible .en,.national-btn[aria-pressed="true"] .en{
+        color:var(--accent-ink);opacity:.9;
+      }
+      @media (max-width:820px){
+        .national-btn{left:8px;top:8px;padding:8px 12px;font-size:15px}
+      }
       #mapSizer{
         position:absolute;left:50%;top:50%;
         transform:translate(-50%,-50%);
@@ -346,6 +367,7 @@
               <div id="mapSizer">
                 <svg id="japanMap" viewBox="0 0 780 820" role="group" aria-label="日本地図 / Map of Japan"></svg>
               </div>
+              <button class="national-btn" id="nationalBtn" type="button" aria-pressed="false"><span class="ja" lang="ja">全国的に代表する和菓子</span><span class="en" lang="en">Nationwide Classics</span></button>
               <div class="tooltip" id="tooltip" aria-hidden="true">
                 <div class="t-pref"><span class="ja" lang="ja" id="tPrefJa"></span> <span class="en" lang="en" id="tPrefEn"></span></div>
                 <div class="t-wagashi ja" lang="ja" id="tWagashi"></div>
@@ -353,7 +375,7 @@
             </div>
           </section>
           <aside class="detail-card" id="detailCard" role="dialog" aria-hidden="true" aria-label="その県の和菓子 / This Prefecture's Wagashi">
-          <div class="detail-head"><span class="ja" lang="ja">その県の和菓子</span> <span class="en" lang="en">This Prefecture&rsquo;s Wagashi</span></div>
+          <div class="detail-head"><span class="ja" lang="ja" id="dHeadJa">その県の和菓子</span> <span class="en" lang="en" id="dHeadEn">This Prefecture&rsquo;s Wagashi</span></div>
           <div class="d-pref"><span class="ja" lang="ja" id="dPrefJa"></span> <span class="en" lang="en" id="dPrefEn"></span></div>
           <div class="d-region"><span class="ja" lang="ja" id="dRegionJa"></span> · <span class="en" lang="en" id="dRegionEn"></span></div>
           <div id="dCollapse">
@@ -362,7 +384,7 @@
           <div class="d-value big ja" lang="ja" id="dWagashi"></div>
           </div>
           <div class="d-row">
-          <div class="d-label"><span class="ja" lang="ja">代表店・備考</span> / <span class="en" lang="en">Signature Shop &amp; Notes</span></div>
+          <div class="d-label"><span class="ja" lang="ja" id="dShopLabelJa">代表店・備考</span> / <span class="en" lang="en" id="dShopLabelEn">Signature Shop &amp; Notes</span></div>
           <div class="d-value ja" lang="ja" id="dShop"></div>
           <div class="d-desc en" lang="en" id="dDescEn" style="display:none"></div>
           </div>
@@ -474,6 +496,26 @@
       var pinnedIndex = -1;
       var shownIndex = -1;
       var previewIndex = -1;
+      // 全国的に代表する和菓子 / Wagashi found all over Japan —
+      // the nationwide classics with no single home prefecture,
+      // shown in the same detail card as a prefecture when the
+      // button in the map's top-left corner is clicked. It is
+      // not one of the 47 prefectures: it has no map shape and
+      // is not part of the search index, so the map, the 47
+      // prefectures' data and the search stay exactly as they
+      // were. NATIONAL_INDEX is the selection index used for it
+      // alongside the prefecture indices.
+      var NATIONAL_INDEX = DATA.length;
+      var nationalBtn = document.getElementById('nationalBtn');
+      var NATIONAL = {
+        pref_ja: '全国的に代表する和菓子',
+        pref_en: 'Wagashi Found All Over Japan',
+        wagashi: 'おはぎ／ぼたもち (Ohagi / Botamochi)、桜餅 (Sakura Mochi)、柏餅 (Kashiwa Mochi)、たい焼き (Taiyaki)、いちご大福 (Ichigo Daifuku)、花見団子／三色団子 (Hanami Dango / Sanshoku Dango)、あんみつ (Anmitsu)、ぜんざい／おしるこ (Zenzai / Oshiruko)、ちまき (Chimaki)、花びら餅 (Hanabira Mochi)、うぐいす餅 (Uguisu Mochi)、落雁 (Rakugan)、甘納豆 (Amanattō)、くずきり (Kuzukiri)、今川焼き (Imagawayaki)、すあま (Suama)、月見団子 (Tsukimi Dango)',
+        shop_notes: '特定の一県ではなく、全国の和菓子店や季節の行事で親しまれる定番です。おはぎ／ぼたもちは、もち米を軽くついて粒あんなどで包んだ菓子で、春は牡丹にちなむぼたもち、秋は萩にちなむおはぎと呼び分けられます；桜餅は桜の葉の塩漬けで包んだ春の菓子で、関東の長命寺式と関西の道明寺式があります；柏餅は柏の葉で包んだ端午の節句の餅；たい焼きは鯛の形に焼いた生地にあんなどを入れた菓子；いちご大福は大福の中に苺を入れた、甘酸っぱさが人気の新しい定番；花見団子／三色団子は桃・白・緑の三色の団子で、花見の季節を彩ります；あんみつは寒天にあん、果物、求肥などを合わせ、蜜をかけて食べます；ぜんざい／おしるこは小豆を甘く煮た汁に餅や白玉を入れた温かい菓子で、呼び方や粒あん・こしあんの違いは地域によります。ちまきは笹の葉などで包む端午の節句の菓子；花びら餅は牛蒡と白味噌あんを餅で包んだ正月の菓子；うぐいす餅は青大豆のきな粉をまぶした春の餅；落雁は米粉やきな粉などを固めた干菓子；甘納豆は豆を砂糖で煮含めた菓子；くずきりは葛粉の麺状の菓子を黒蜜などにつけて食べます；今川焼きは円形の生地であんなどを包んで焼いた菓子；すあまは米粉の生地に薄紅色を付けた素朴な餅菓子；月見団子は十五夜に供える団子です。',
+        desc_en: 'These are classics enjoyed at wagashi shops and seasonal celebrations all over Japan, rather than belonging to any one prefecture. Ohagi / Botamochi are lightly pounded glutinous rice coated in sweet red bean paste and the like — called botamochi in spring, after peonies, and ohagi in autumn, after bush clover. Sakura Mochi is a spring sweet wrapped in a salt-pickled cherry leaf, in the Kanto Chōmeiji style and the Kansai Dōmyōji style. Kashiwa Mochi is mochi wrapped in an oak leaf for Children\u2019s Day. Taiyaki is a fish-shaped baked cake filled with red bean paste or other fillings. Ichigo Daifuku, a whole strawberry inside a daifuku, is a newer classic loved for its sweet-tart flavour. Hanami Dango / Sanshoku Dango are pink, white and green dumplings for cherry-blossom viewing. Anmitsu combines agar cubes, red bean paste, fruit and gyūhi rice cakes with sweet syrup. Zenzai / Oshiruko is a warm sweet red-bean soup with mochi or shiratama dumplings, with names and bean styles varying by region. Chimaki are sweets wrapped in bamboo leaves for Children\u2019s Day. Hanabira Mochi, for the New Year, wraps burdock and white miso bean paste in mochi. Uguisu Mochi is a spring mochi dusted with green soybean flour. Rakugan are dry pressed sweets made from rice flour, soybean flour and sugar. Amanattō are beans simmered and coated in sugar. Kuzukiri are noodle-like strands of kudzu starch eaten with brown sugar syrup. Imagawayaki are round griddled cakes filled with red bean paste or other fillings. Suama is a simple, pale-pink rice-flour mochi sweet. Tsukimi Dango are dumplings offered for the harvest moon.',
+        region: '特定の県に限らない定番',
+        region_en: 'No single home prefecture'
+      };
       // ローマ字（資料に読み・ローマ字の記載があるものだけ）/ Romaji, only where the source document gives a reading
 
       // 凡例 / Legend (bilingual)
@@ -574,6 +616,10 @@
       // line is drawn from the anchor, across the sea and out of
       // the map, to wherever the card was placed.
       function positionCard(i, skipLeader){
+        // The nationwide card has no prefecture anchor and no
+        // small preview: only the detail card is placed, next
+        // to its button (see placeDetailCard).
+        if (i === NATIONAL_INDEX) { if (!skipLeader) placeDetailCard(); return; }
         var d = DATA[i];
         var r = mapHolder.getBoundingClientRect();
         var mr = mapSvg.getBoundingClientRect();
@@ -640,6 +686,31 @@
       // out across the sea to the card.
       function placeDetailCard(){
         if (!detailCard.classList.contains('show') || shownIndex < 0) return;
+        if (shownIndex === NATIONAL_INDEX) {
+          // The nationwide card sits just below its button in
+          // the map's top-left corner (above it when below does
+          // not fit), clamped fully inside the screen like a
+          // prefecture card; expanding, scrolling or resizing
+          // keeps the spot it already has. The leader line runs
+          // from the button to the card.
+          var nvw = window.innerWidth, nvh = window.innerHeight, nM = 12;
+          var nw = detailCard.offsetWidth, nh = detailCard.offsetHeight;
+          if (!nw || !nh) return;
+          var br = nationalBtn.getBoundingClientRect();
+          var nCurX = parseFloat(detailCard.style.left), nCurY = parseFloat(detailCard.style.top);
+          if (isNaN(nCurX) || isNaN(nCurY)) {
+            nCurX = br.left;
+            nCurY = br.bottom + 10;
+            if (nCurY + nh > nvh - nM && br.top - 10 - nh >= nM) nCurY = br.top - 10 - nh;
+          }
+          detailCard.style.left = Math.max(nM, Math.min(nCurX, nvw - nM - nw)) + 'px';
+          detailCard.style.top = Math.max(nM, Math.min(nCurY, nvh - nM - nh)) + 'px';
+          var cardTop = parseFloat(detailCard.style.top);
+          var anchorY = cardTop >= br.bottom ? br.bottom
+            : (cardTop + nh <= br.top ? br.top : br.bottom);
+          drawLeader(br.left + br.width / 2, anchorY);
+          return;
+        }
         var d = DATA[shownIndex];
         var mr = mapSvg.getBoundingClientRect();
         var ax = mr.left + d.ax * (mr.width / 780);
@@ -826,6 +897,7 @@
         return -1;
       }
       function hideTip(){
+        nationalBtn.setAttribute('aria-pressed', 'false');
         previewIndex = -1;
         tooltip.classList.remove('show'); tooltip.setAttribute('aria-hidden', 'true');
         detailCard.classList.remove('show'); detailCard.setAttribute('aria-hidden', 'true');
@@ -851,6 +923,21 @@
       // a map drag.
       detailCard.addEventListener('click', function(ev){ ev.stopPropagation(); cancelHide(); });
       detailCard.addEventListener('pointerdown', function(ev){ ev.stopPropagation(); });
+      // 全国的に代表する和菓子のボタン / The nationwide button:
+      // a press on it is a press on the button only — it never
+      // starts a map drag and never reaches the sea underneath
+      // (which would clear the selection). Clicking it pins the
+      // nationwide card exactly like clicking a prefecture pins
+      // that prefecture; clicking it again, clicking a
+      // prefecture, or clicking the blank sea closes it.
+      nationalBtn.addEventListener('pointerdown', function(ev){ ev.stopPropagation(); });
+      nationalBtn.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        cancelHide(); cancelPendingHover();
+        if (pinnedIndex === NATIONAL_INDEX && shownIndex === NATIONAL_INDEX) { clearSelection(); return; }
+        pinnedIndex = NATIONAL_INDEX;
+        show(NATIONAL_INDEX, true);
+      });
 
 
       function buildShopNotes(d){
@@ -902,12 +989,13 @@
           return;
         }
         shownIndex = i;
+        var isNational = i === NATIONAL_INDEX;
         // A newly shown prefecture gets a fresh placement:
         // clearing the stored position makes placeDetailCard()
         // run its candidate scoring instead of keeping the
         // previous prefecture's spot.
         detailCard.style.left = ''; detailCard.style.top = '';
-        var d = DATA[i];
+        var d = isNational ? NATIONAL : DATA[i];
         // Small hover preview: name + wagashi names only, small type.
         document.getElementById('tPrefJa').textContent = d.pref_ja;
         document.getElementById('tPrefEn').textContent = d.pref_en;
@@ -917,6 +1005,14 @@
         document.getElementById('dPrefEn').textContent = d.pref_en;
         document.getElementById('dRegionJa').textContent = d.region;
         document.getElementById('dRegionEn').textContent = d.region_en;
+        document.getElementById('dHeadJa').textContent = isNational ? '全国共通の定番' : 'その県の和菓子';
+        document.getElementById('dHeadEn').textContent = isNational ? 'Nationwide Classics' : "This Prefecture\u2019s Wagashi";
+        document.getElementById('dShopLabelJa').textContent = isNational ? '紹介' : '代表店・備考';
+        document.getElementById('dShopLabelEn').textContent = isNational ? 'About These Wagashi' : 'Signature Shop & Notes';
+        detailCard.setAttribute('aria-label', isNational
+          ? '全国的に代表する和菓子 / Wagashi Found All Over Japan'
+          : "その県の和菓子 / This Prefecture\u2019s Wagashi");
+        nationalBtn.setAttribute('aria-pressed', isNational ? 'true' : 'false');
         var wBox = document.getElementById('dWagashi');
         wBox.innerHTML = '';
         var wja = document.createElement('span'); wja.className = 'ja'; wja.setAttribute('lang','ja');
@@ -986,6 +1082,16 @@
         moreBtn.style.display = 'none';
         moreBtn.setAttribute('aria-expanded', 'false');
         setMoreLabel(false);
+        if (isNational) {
+          // The nationwide list always runs past three lines and
+          // always has its introduction below, so collapse it
+          // straight away: the card is then placed at its
+          // collapsed height, just below its button, instead of
+          // being placed tall and clamped up over the button.
+          collapseEl.classList.add('is-collapsed');
+          wagashiEl.classList.add('is-clipped');
+          moreBtn.style.display = '';
+        }
         requestAnimationFrame(function(){
           var lh = parseFloat(window.getComputedStyle(wagashiEl).lineHeight);
           if (!lh || isNaN(lh)) lh = 19 * 1.6;
@@ -1002,10 +1108,16 @@
           }
           positionCard(i);
         });
-        pathEls.forEach(function(p, j){
-          p.classList.toggle('active', j === i);
-          p.classList.toggle('dim', j !== i);
-        });
+        if (isNational) {
+          // Nationwide means the whole map: no prefecture is
+          // singled out and none is dimmed.
+          pathEls.forEach(function(p){ p.classList.remove('active'); p.classList.remove('dim'); });
+        } else {
+          pathEls.forEach(function(p, j){
+            p.classList.toggle('active', j === i);
+            p.classList.toggle('dim', j !== i);
+          });
+        }
         positionCard(i);
       }
 
@@ -1136,6 +1248,9 @@
       // clear the selection.
       var dragState = null, suppressNextClick = false, dragReleasePref = -1;
       mapHolder.addEventListener('click', function(ev){
+        if (ev.target && ev.target.closest && ev.target.closest('#nationalBtn')) {
+          suppressNextClick = false; dragReleasePref = -1; return;
+        }
         if (!suppressNextClick) return;
         suppressNextClick = false;
         ev.stopPropagation(); ev.preventDefault();
@@ -1150,7 +1265,7 @@
       }, true);
       mapHolder.addEventListener('pointerdown', function(ev){
         if (ev.button != null && ev.button !== 0) return;
-        if (ev.target && ev.target.closest && (ev.target.closest('.tooltip') || ev.target.closest('#detailCard'))) return;
+        if (ev.target && ev.target.closest && (ev.target.closest('.tooltip') || ev.target.closest('#detailCard') || ev.target.closest('#nationalBtn'))) return;
         pressOnPath = !!(ev.target && ev.target.tagName && ev.target.tagName.toLowerCase() === 'path');
         dragState = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, px: panX, py: panY, moved: false,
           startPref: (ev.target && typeof ev.target.__prefIndex === 'number') ? ev.target.__prefIndex : -1 };
