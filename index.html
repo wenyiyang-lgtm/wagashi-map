@@ -16,6 +16,8 @@
         --line:#c9d4c6;
         --accent:#a63a2b;
         --accent-ink:#ffffff;
+        --hit-bg:#ffe08a;
+        --hit-ink:#1e2a24;
         --gold:#b98a2f;
         --sea:#aad3df;
         --r-hokkaido:#8fb996;
@@ -36,6 +38,8 @@
           --line:#37463d;
           --accent:#d4694f;
           --accent-ink:#ffffff;
+          --hit-bg:#e9bd45;
+          --hit-ink:#1e2a24;
           --gold:#d3a94f;
           --sea:#1e3d52;
           --r-hokkaido:#63906e;
@@ -120,6 +124,14 @@
       .search-results .w{font-weight:700}
       .search-results .w .en{font-weight:400;color:var(--ink-soft);font-size:.9em}
       .search-results .s{color:var(--ink-soft);font-size:13px;display:block}
+      /* 検索で当たった語の標亮 / The matched word in a search
+         result, highlighted so it can be spotted at a glance
+         in the long notes. */
+      .search-results mark{
+        background:var(--hit-bg);color:var(--hit-ink);font-weight:700;
+        border-radius:3px;padding:0 1px;
+        -webkit-box-decoration-break:clone;box-decoration-break:clone;
+      }
       .no-result{font-size:14px;color:var(--ink-soft);text-align:center;padding:8px}
       .no-result .en{display:block;font-size:13px}
       /* レイアウト / Layout */
@@ -135,8 +147,8 @@
       .map-head h2 .en{font-size:.78em;color:var(--ink-soft);font-weight:400}
       .map-hint{margin:4px 0 0;font-size:13px;color:var(--ink-soft);line-height:1.5}
       .map-hint .en{font-size:12.5px}
-      .legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 4px;font-size:13px;color:var(--ink-soft)}
-      .legend span{display:inline-flex;align-items:center;gap:6px}
+      .legend{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 4px;font-size:13px;color:var(--ink-soft)}
+      .legend-item{display:inline-flex;align-items:center;gap:6px}
       .legend .en{font-size:12px}
       .swatch{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid rgba(0,0,0,.15);flex:none}
       /* 地図の大枠は固定 / The outer map frame never moves or
@@ -235,8 +247,26 @@
       #japanMap path.hit:hover,#japanMap path.hit:focus-visible{
         stroke:rgba(0,0,0,0);stroke-width:16;filter:none;
       }
-      #japanMap text{pointer-events:none;text-anchor:middle;fill:#20302a}
-      @media (prefers-color-scheme: dark){#japanMap text{fill:#eef4ef}}
+      /* 県名ラベル / Prefecture labels: small type with a soft
+         halo, so a name stays readable where it crosses a
+         border or the coast. pointer-events:none — a name
+         never blocks a click, a hover, or a drag. */
+      #japanMap text{
+        pointer-events:none;text-anchor:middle;fill:#20302a;
+        paint-order:stroke;stroke:rgba(255,255,255,.55);stroke-width:2.2;stroke-linejoin:round;
+      }
+      @media (prefers-color-scheme: dark){
+        #japanMap text{fill:#eef4ef;stroke:rgba(10,18,14,.5)}
+      }
+      /* 海へ出した名前の引き出し線 / Thin leader line from a
+         name placed out in the sea back to its prefecture.
+         Also pointer-events:none, like the names. */
+      #japanMap .label-leader{
+        pointer-events:none;stroke:rgba(32,48,42,.55);stroke-width:.8;fill:none;
+      }
+      @media (prefers-color-scheme: dark){
+        #japanMap .label-leader{stroke:rgba(238,244,239,.55)}
+      }
       #japanMap text .map-en{font-family:Georgia,serif}
       .rg-hokkaido{fill:var(--r-hokkaido)}
       .rg-kanto{fill:var(--r-kanto)}
@@ -420,7 +450,7 @@
             <div class="size-controls" role="group" aria-label="地図のサイズ / Map size">
               <span class="sc-label"><span class="ja" lang="ja">地図のサイズ</span> <span class="en" lang="en">Map size</span></span>
               <button class="sc-btn" id="sizeMinus" type="button" aria-label="小さくする / Smaller">−</button>
-              <input type="range" id="sizeRange" min="50" max="200" step="5" value="150" aria-label="地図のサイズ / Map size" />
+              <input type="range" id="sizeRange" min="50" max="500" step="5" value="150" aria-label="地図のサイズ / Map size" />
               <button class="sc-btn" id="sizePlus" type="button" aria-label="大きくする / Larger">+</button>
               <button class="sc-btn sc-reset" id="sizeReset" type="button"><span class="ja" lang="ja">リセット</span> <span class="en" lang="en">Reset</span></button>
               <output class="sc-value" id="sizeValue" for="sizeRange">150%</output>
@@ -1097,9 +1127,11 @@
       });
       // ローマ字（資料に読み・ローマ字の記載があるものだけ）/ Romaji, only where the source document gives a reading
 
-      // 凡例 / Legend (bilingual)
+      // 凡例 / Region legend (bilingual): a plain colour key
+      // for the five regions, not buttons.
       REGION_ORDER.forEach(function(k){
         var s = document.createElement('span');
+        s.className = 'legend-item';
         var sw = document.createElement('i');
         sw.className = 'swatch';
         sw.style.background = REGION_FILL[k];
@@ -1157,24 +1189,65 @@
           hitLayer.appendChild(hp);
         }
       });
+      // 県名ラベル / Prefecture name labels: all 47 prefectures
+      // are named on the map, Japanese over English, in small
+      // type (9.5 / 6.3) so the names fit. LABEL_POS is each
+      // name's hand-placed centre (the Japanese baseline),
+      // staggered in the crowded regions (Kanto, Kinki,
+      // Shikoku, Kyushu) so no two names overlap. Almost every
+      // name sits inside its own prefecture; three small or
+      // narrow ones — Ishikawa, Kanagawa, Nagasaki — sit out
+      // in the sea with a thin leader line back to the land
+      // (LABEL_LEADERS: line start near the name, end on the
+      // prefecture). Names and leader lines are
+      // pointer-events:none (see the CSS), so they never
+      // block a click, a hover, or a drag.
+      var LABEL_POS = {
+        '北海道':[573,123],'青森':[531,210],'岩手':[553,259],'宮城':[542,295],
+        '秋田':[518,248],'山形':[509,299],'福島':[513,337],'茨城':[522,378],
+        '栃木':[503,358],'群馬':[478,360],'埼玉':[488,380],'千葉':[515,414],
+        '東京':[497,401],'神奈川':[532,440],'新潟':[477,335],'富山':[428,363],
+        '石川':[390,350],'福井':[400,390],'山梨':[468,400],'長野':[453,380],
+        '岐阜':[424,394],'静岡':[468,420],'愛知':[427,422],'三重':[412,446],
+        '滋賀':[398,415],'京都':[376,408],'大阪':[378,428],'兵庫':[356,422],
+        '奈良':[393,448],'和歌山':[379,467],'鳥取':[334,406],'島根':[296,418],
+        '岡山':[335,425],'広島':[299,439],'山口':[266,446],'徳島':[344,465],
+        '香川':[334,445],'愛媛':[293,469],'高知':[314,482],'福岡':[247,468],
+        '佐賀':[224,477],'長崎':[198,504],'熊本':[245,497],'大分':[272,481],
+        '宮崎':[264,517],'鹿児島':[237,540],'沖縄':[165,702]
+      };
+      var LABEL_LEADERS = {
+        '石川':[403,352,415,355],
+        '神奈川':[521,431,499,412],
+        '長崎':[211,500,222,491]
+      };
       DATA.forEach(function(d){
-        if (!d.label) return;
+        var pos = LABEL_POS[d.pref_ja] || [d.cx, d.cy];
+        var lead = LABEL_LEADERS[d.pref_ja];
+        if (lead) {
+          var ln = document.createElementNS(SVGNS, 'line');
+          ln.setAttribute('x1', lead[0]); ln.setAttribute('y1', lead[1]);
+          ln.setAttribute('x2', lead[2]); ln.setAttribute('y2', lead[3]);
+          ln.setAttribute('class', 'label-leader');
+          ln.setAttribute('aria-hidden', 'true');
+          mapSvg.appendChild(ln);
+        }
         var t = document.createElementNS(SVGNS, 'text');
-        t.setAttribute('x', d.cx);
-        t.setAttribute('y', d.cy);
+        t.setAttribute('x', pos[0]);
+        t.setAttribute('y', pos[1]);
         var ja = document.createElementNS(SVGNS, 'tspan');
-        ja.setAttribute('x', d.cx);
+        ja.setAttribute('x', pos[0]);
         ja.setAttribute('class', 'ja');
         ja.setAttribute('lang', 'ja');
-        ja.setAttribute('font-size', '13');
+        ja.setAttribute('font-size', '9.5');
         ja.setAttribute('font-weight', '700');
         ja.textContent = d.pref_ja;
         var en = document.createElementNS(SVGNS, 'tspan');
-        en.setAttribute('x', d.cx);
-        en.setAttribute('dy', '11');
+        en.setAttribute('x', pos[0]);
+        en.setAttribute('dy', '8.5');
         en.setAttribute('class', 'map-en');
         en.setAttribute('lang', 'en');
-        en.setAttribute('font-size', '8.5');
+        en.setAttribute('font-size', '6.3');
         en.textContent = d.pref_en;
         t.appendChild(ja);
         t.appendChild(en);
@@ -1815,7 +1888,7 @@
       document.getElementById('mapSizer').addEventListener('click', function(ev){ if (ev.target === this && !pressOnPath) clearSelection(); });
 
       // 地図のサイズ調整 / Map size controls (slider, + / −, reset)
-      var DEFAULT_SIZE = 150, MIN_SIZE = 50, MAX_SIZE = 200;
+      var DEFAULT_SIZE = 150, MIN_SIZE = 50, MAX_SIZE = 500;
       var mapSizer = document.getElementById('mapSizer');
       var sizeRange = document.getElementById('sizeRange');
       var sizeValue = document.getElementById('sizeValue');
@@ -1852,10 +1925,14 @@
           setTimeout(function(){ if (shownIndex >= 0) positionCard(shownIndex); }, 260);
         }
       }
+      function resetMapView(){
+        panX = 0; panY = 0;
+        applyMapSize(DEFAULT_SIZE);
+      }
       sizeRange.addEventListener('input', function(){ applyMapSize(parseFloat(sizeRange.value)); });
       document.getElementById('sizePlus').addEventListener('click', function(){ applyMapSize(mapSize + 10); });
       document.getElementById('sizeMinus').addEventListener('click', function(){ applyMapSize(mapSize - 10); });
-      document.getElementById('sizeReset').addEventListener('click', function(){ panX = 0; panY = 0; applyMapSize(DEFAULT_SIZE); });
+      document.getElementById('sizeReset').addEventListener('click', resetMapView);
       applyMapSize(DEFAULT_SIZE);
       // Pointer drag (mouse + touch) on the map frame. A drag is
       // distinguished from a click by a 5px threshold: after a
@@ -2097,6 +2174,260 @@
         if (tl.length >= 4 && fuzzyIncludes(form.latin, tl)) return true;
         return false;
       }
+      // 検索結果の標亮 / Highlighting the matched words in the
+      // search results, so the hit can be spotted at a glance in
+      // the long notes instead of hunting for it. Each displayed
+      // text is turned into a few normalized views (as written,
+      // kana reading, romaji / English) that remember which
+      // original characters each normalized character came from,
+      // and the query term is normalized the same ways the
+      // search itself normalizes it. So a Japanese query
+      // highlights the kanji / kana (and its romaji in
+      // brackets), a romaji query highlights the romaji with or
+      // without macrons, and an English query highlights the
+      // English word. The looser spellings the search also
+      // accepts (long vowels dropped, so tokyo also marks 東京
+      // and uiro marks all of ういろう) are marked too, except
+      // when dropping the vowel would leave a fragment so short
+      // it occurs everywhere (ei, おう). A typo that only
+      // matched fuzzily highlights the closest word instead.
+      var KANA_KEYS_BY_FIRST = {};
+      KANA_KEYS.forEach(function(key){
+        var f = key.charAt(0);
+        if (!KANA_KEYS_BY_FIRST[f]) KANA_KEYS_BY_FIRST[f] = [];
+        KANA_KEYS_BY_FIRST[f].push(key);
+      });
+      function emptyView(){ return { str: '', start: [], end: [] }; }
+      function pushViewChar(view, ch, start, end){
+        view.str += ch; view.start.push(start); view.end.push(end);
+      }
+      // Add a normalized string that stands for the original
+      // characters [start, end): each normalized character is
+      // mapped to its share of that range, so highlighting part
+      // of a reading (さくら in 桜餅) marks only its share.
+      function pushViewUnit(view, str, start, end){
+        for (var i = 0; i < str.length; i++){
+          pushViewChar(view, str.charAt(i),
+            start + Math.round(i * (end - start) / str.length),
+            start + Math.round((i + 1) * (end - start) / str.length));
+        }
+      }
+      function spanOfView(view, at, len, textLen){
+        var start = view.start[at], end = view.end[at + len - 1];
+        if (end <= start){
+          if (start > 0) start--;
+          end = Math.min(textLen, start + 1);
+        }
+        return [start, end];
+      }
+      function findViewSpans(view, needle, textLen){
+        var spans = [];
+        if (!needle) return spans;
+        var at = view.str.indexOf(needle);
+        while (at >= 0){
+          spans.push(spanOfView(view, at, needle.length, textLen));
+          at = view.str.indexOf(needle, at + 1);
+        }
+        return spans;
+      }
+      function textViews(text){
+        var raw = emptyView(), latin = emptyView(), inter = emptyView();
+        for (var i = 0; i < text.length; i++){
+          var flat = stripLatinMarks(text.charAt(i).normalize('NFKC').toLowerCase());
+          var rawKept = kataToHira(flat).replace(/[^\u3041-\u3096\u30a1-\u30f6\u3400-\u9fff\uf900-\ufaff\u3005\u30fc0-9a-z]/g, '');
+          if (rawKept) pushViewUnit(raw, rawKept, i, i + 1);
+          var latinKept = flat.replace(/[^a-z0-9]/g, '');
+          if (latinKept) pushViewUnit(latin, latinKept, i, i + 1);
+          pushViewUnit(inter, kataToHira(flat), i, i + 1);
+        }
+        // Romaji / English with long vowels collapsed, as in
+        // normLatin (Ryōguchiya and ryoguchiya meet here).
+        var latinLoose = emptyView();
+        for (var li = 0; li < latin.str.length; li++){
+          var pair = latin.str.substr(li, 2);
+          if (pair === 'ou' || pair === 'uu' || pair === 'aa' || pair === 'ii' || pair === 'ei'){
+            pushViewChar(latinLoose, pair.charAt(0), latin.start[li], latin.end[li + 1]);
+            li++;
+          } else {
+            pushViewChar(latinLoose, latin.str.charAt(li), latin.start[li], latin.end[li]);
+          }
+        }
+        // Kana reading, as in normKana: kanji with a known
+        // reading become that reading, romaji becomes kana.
+        var kana = emptyView();
+        var p = 0;
+        while (p < inter.str.length){
+          var keys = KANA_KEYS_BY_FIRST[inter.str.charAt(p)] || [];
+          var key = null;
+          for (var ki = 0; ki < keys.length; ki++){
+            if (inter.str.substr(p, keys[ki].length) === keys[ki]){ key = keys[ki]; break; }
+          }
+          if (key){
+            pushViewUnit(kana, KANA_READINGS[key], inter.start[p], inter.end[p + key.length - 1]);
+            p += key.length;
+            continue;
+          }
+          var ch = inter.str.charAt(p);
+          if (ch >= 'a' && ch <= 'z'){
+            var runEnd = p;
+            while (runEnd < inter.str.length){
+              var rc = inter.str.charAt(runEnd);
+              if (rc < 'a' || rc > 'z') break;
+              runEnd++;
+            }
+            while (p < runEnd){
+              var c = inter.str.charAt(p);
+              var next = p + 1 < runEnd ? inter.str.charAt(p + 1) : '';
+              if (c === 'n' && (!next || 'aiueoy'.indexOf(next) < 0)){
+                pushViewChar(kana, 'ん', inter.start[p], inter.end[p]); p++; continue;
+              }
+              if (next === c && 'bcdfghjklmpqrstvwxz'.indexOf(c) >= 0){
+                pushViewChar(kana, 'っ', inter.start[p], inter.end[p]); p++; continue;
+              }
+              if (inter.str.substr(p, 3) === 'tch' && p + 3 <= runEnd){
+                pushViewUnit(kana, 'っち', inter.start[p], inter.end[p + 2]); p += 3; continue;
+              }
+              var syllable = null;
+              for (var L = 3; L >= 1; L--){
+                if (p + L > runEnd) continue;
+                var sub = inter.str.substr(p, L);
+                if (Object.prototype.hasOwnProperty.call(ROMAJI, sub)){ syllable = sub; break; }
+              }
+              if (syllable){
+                pushViewUnit(kana, ROMAJI[syllable], inter.start[p], inter.end[p + syllable.length - 1]);
+                p += syllable.length;
+              } else {
+                pushViewChar(kana, c, inter.start[p], inter.end[p]); p++;
+              }
+            }
+            continue;
+          }
+          if (/[ぁ-ゖ0-9]/.test(ch)) pushViewChar(kana, ch, inter.start[p], inter.end[p]);
+          p++;
+        }
+        // Loose kana, as in looseKana: long vowels dropped, so
+        // りょぐちや finds Ryōguchiya (りょうぐちや). The kept
+        // character still stands for the dropped う / い too, so
+        // a match ending there marks the whole long vowel
+        // (uiro marks all of ういろう, not just ういろ).
+        var kanaLoose = emptyView();
+        for (var qi = 0; qi < kana.str.length; qi++){
+          var qc = kana.str.charAt(qi);
+          var qnext = qi + 1 < kana.str.length ? kana.str.charAt(qi + 1) : '';
+          var mapped = qc === 'っ' ? 'つ' : qc === 'づ' ? 'ず' : qc === 'ぢ' ? 'じ' : qc === 'を' ? 'お' : qc;
+          if (qnext === 'う' && 'おこそとのほもよろをごぞどぼぽょ'.indexOf(qc) >= 0){
+            pushViewChar(kanaLoose, mapped, kana.start[qi], kana.end[qi + 1]); qi++; continue;
+          }
+          if (qnext === 'い' && 'えけせてねへめれげぜでべぺぇ'.indexOf(qc) >= 0){
+            pushViewChar(kanaLoose, mapped, kana.start[qi], kana.end[qi + 1]); qi++; continue;
+          }
+          pushViewChar(kanaLoose, mapped, kana.start[qi], kana.end[qi]);
+        }
+        return { raw: raw, latin: latin, latinLoose: latinLoose, kana: kana, kanaLoose: kanaLoose };
+      }
+      function termFormsFor(term){
+        var kana = normKana(term);
+        return {
+          raw: normRaw(term),
+          latin: stripLatinMarks(term.normalize('NFKC').toLowerCase()).replace(/[^a-z0-9]/g, ''),
+          latinLoose: normLatin(term),
+          kana: kana,
+          kanaLoose: looseKana(kana)
+        };
+      }
+      function spansForViews(views, textLen, termForms){
+        var spans = [], matched = [];
+        termForms.forEach(function(tf, ti){
+          var found = findViewSpans(views.raw, tf.raw, textLen)
+            .concat(findViewSpans(views.latin, tf.latin, textLen))
+            .concat(findViewSpans(views.kana, tf.kana, textLen));
+          // Loose spellings too, unless dropping a long vowel
+          // left a fragment too short to mark (ei → e, おう → お
+          // would light up half the page).
+          if (tf.latinLoose.length >= 4 || (tf.latinLoose && tf.latinLoose.length === tf.latin.length)){
+            found = found.concat(findViewSpans(views.latinLoose, tf.latinLoose, textLen));
+          }
+          if (tf.kanaLoose.length >= 3 || (tf.kanaLoose && tf.kanaLoose.length === tf.kana.length)){
+            found = found.concat(findViewSpans(views.kanaLoose, tf.kanaLoose, textLen));
+          }
+          matched[ti] = found.length > 0;
+          spans = spans.concat(found);
+        });
+        return { spans: spans, matched: matched };
+      }
+      // Closest word to a typo'd term, for results that only
+      // matched fuzzily: the same distances termFuzzy allows.
+      function fuzzySpansForViews(views, textLen, tf){
+        var candidates = [];
+        if (tf.kanaLoose.length >= 3) candidates.push([views.kanaLoose, tf.kanaLoose]);
+        if (tf.latinLoose.length >= 4) candidates.push([views.latinLoose, tf.latinLoose]);
+        var best = null;
+        candidates.forEach(function(pair){
+          var view = pair[0], needle = pair[1];
+          var maxDist = needle.length <= 5 ? 1 : 2;
+          for (var len = Math.max(1, needle.length - maxDist); len <= needle.length + maxDist; len++){
+            for (var at = 0; at + len <= view.str.length; at++){
+              var dist = lev(view.str.substr(at, len), needle, maxDist);
+              if (dist > maxDist) continue;
+              if (!best || dist < best.dist ||
+                  (dist === best.dist && Math.abs(len - needle.length) < Math.abs(best.len - needle.length))){
+                best = { view: view, needle: needle, dist: dist, len: len };
+              }
+            }
+          }
+        });
+        if (!best) return null;
+        var spans = [], lastEnd = -1;
+        for (var at2 = 0; at2 + best.len <= best.view.str.length; at2++){
+          if (at2 < lastEnd) continue;
+          if (lev(best.view.str.substr(at2, best.len), best.needle, best.dist) <= best.dist){
+            spans.push(spanOfView(best.view, at2, best.len, textLen));
+            lastEnd = at2 + best.len;
+          }
+        }
+        return { dist: best.dist, spans: spans };
+      }
+      function renderHighlighted(el, text, spans){
+        el.textContent = '';
+        if (!spans.length){ el.textContent = text; return; }
+        var sorted = spans.slice().sort(function(a, b){ return a[0] - b[0] || a[1] - b[1]; });
+        var merged = [];
+        sorted.forEach(function(s){
+          var last = merged[merged.length - 1];
+          if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]);
+          else merged.push([s[0], s[1]]);
+        });
+        var pos = 0;
+        merged.forEach(function(s){
+          if (s[0] > pos) el.appendChild(document.createTextNode(text.slice(pos, s[0])));
+          var mark = document.createElement('mark');
+          mark.textContent = text.slice(s[0], s[1]);
+          el.appendChild(mark);
+          pos = s[1];
+        });
+        if (pos < text.length) el.appendChild(document.createTextNode(text.slice(pos)));
+      }
+      // Fill one result's displayed fields, highlighting every
+      // query term wherever it shows in them.
+      function fillHighlighted(fields, termForms, fuzzy){
+        var viewsList = fields.map(function(f){ return textViews(f.text); });
+        var perField = fields.map(function(f, fi){
+          return spansForViews(viewsList[fi], f.text.length, termForms);
+        });
+        if (fuzzy){
+          termForms.forEach(function(tf, ti){
+            var already = perField.some(function(pf){ return pf.matched[ti]; });
+            if (already) return;
+            var bestField = -1, best = null;
+            fields.forEach(function(f, fi){
+              var cand = fuzzySpansForViews(viewsList[fi], f.text.length, tf);
+              if (cand && (!best || cand.dist < best.dist)){ best = cand; bestField = fi; }
+            });
+            if (best) perField[bestField].spans = perField[bestField].spans.concat(best.spans);
+          });
+        }
+        fields.forEach(function(f, fi){ renderHighlighted(f.el, f.text, perField[fi].spans); });
+      }
       function doSearch(){
         var kw = q.value.trim();
         results.innerHTML = '';
@@ -2129,7 +2460,9 @@
           });
         }
         collectHits(false);
-        if (!natNameHits.length && !natHits.length && !hits.length) collectHits(true);
+        var fuzzy = false;
+        if (!natNameHits.length && !natHits.length && !hits.length){ fuzzy = true; collectHits(true); }
+        var termForms = terms.map(termFormsFor);
         results.classList.add('show');
         if (!natNameHits.length && !natHits.length && !hits.length) {
           var p = document.createElement('div');
@@ -2147,12 +2480,14 @@
           b.type = 'button';
           var w = document.createElement('span'); w.className = 'w';
           var wja = document.createElement('span'); wja.className = 'ja'; wja.setAttribute('lang','ja');
-          wja.textContent = '全国 — ' + NATIONAL_SEGS[si];
           var wen = document.createElement('span'); wen.className = 'en'; wen.setAttribute('lang','en');
-          wen.textContent = ' Nationwide';
           w.appendChild(wja); w.appendChild(wen);
           var s = document.createElement('span'); s.className = 's ja'; s.setAttribute('lang','ja');
-          s.textContent = NATIONAL_ITEMS[si].ja;
+          fillHighlighted([
+            { el: wja, text: '全国 — ' + NATIONAL_SEGS[si] },
+            { el: wen, text: ' Nationwide' },
+            { el: s, text: NATIONAL_ITEMS[si].ja }
+          ], termForms, fuzzy);
           b.appendChild(w); b.appendChild(s);
           b.addEventListener('click', function(){
             // 全国のカードを開き、その和菓子の小さな紹介カードも開く /
@@ -2174,12 +2509,14 @@
           b.type = 'button';
           var w = document.createElement('span'); w.className = 'w';
           var wja = document.createElement('span'); wja.className = 'ja'; wja.setAttribute('lang','ja');
-          wja.textContent = d.pref_ja + ' — ' + d.wagashi;
           var wen = document.createElement('span'); wen.className = 'en'; wen.setAttribute('lang','en');
-          wen.textContent = ' ' + d.pref_en;
           w.appendChild(wja); w.appendChild(wen);
           var s = document.createElement('span'); s.className = 's ja'; s.setAttribute('lang','ja');
-          s.textContent = d.shop_notes;
+          fillHighlighted([
+            { el: wja, text: d.pref_ja + ' — ' + d.wagashi },
+            { el: wen, text: ' ' + d.pref_en },
+            { el: s, text: d.shop_notes }
+          ], termForms, fuzzy);
           b.appendChild(w); b.appendChild(s);
           b.addEventListener('click', function(){
             pinnedIndex = i; show(i, true);
