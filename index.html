@@ -2679,6 +2679,73 @@
           results.appendChild(p);
           return;
         }
+        // 検索結果を押したら、その和菓子へ / Clicking a search
+        // result opens the searched wagashi itself, not just
+        // its prefecture's card: the prefecture card is expanded
+        // (all names shown, no 3-line clip) and that item's own
+        // small introduction card is opened and scrolled into
+        // view inside the card. The item is the one whose name
+        // the query matches — or, for a shop name, the item
+        // whose introduction mentions it. A query that is only
+        // the prefecture or region name keeps the old behaviour
+        // (the prefecture card alone), and a word that lives in
+        // the prefecture-level introduction (a representative
+        // shop with no single wagashi, e.g. Kyoto's Sentarō)
+        // expands the card and locates that introduction.
+        function isContextTerm(term, d){
+          var contexts = [d.pref_ja, d.pref_en, d.region, d.region_en];
+          var rawT = normRaw(term), kanaT = normKana(term), latinT = normLatin(term);
+          for (var ci = 0; ci < contexts.length; ci++){
+            var c = contexts[ci];
+            if (!c) continue;
+            if (termMatches(searchForm(c), term)) return true;
+            var rawC = normRaw(c), kanaC = normKana(c), latinC = normLatin(c);
+            if (rawC.length >= 2 && rawT.indexOf(rawC) >= 0) return true;
+            if (kanaC.length >= 2 && kanaT.indexOf(kanaC) >= 0) return true;
+            if (latinC.length >= 3 && latinT.indexOf(latinC) >= 0) return true;
+          }
+          return false;
+        }
+        function bestSearchItem(i){
+          var d = DATA[i];
+          var relevant = terms.filter(function(t){ return !isContextTerm(t, d); });
+          if (!relevant.length) return -1;
+          var best = -1, bestScore = 0;
+          d.wagashi.split('、').forEach(function(seg, si){
+            var jpName = seg.split('(')[0].replace(/\s+$/, '');
+            var content = prefItemContent(i, si, jpName);
+            var nameForm = searchForm(seg);
+            var fullForm = searchForm([seg, content.ja, content.en,
+              content.noteJa, content.noteEn].join('\n'));
+            var score = 0;
+            relevant.forEach(function(t){
+              if (termMatches(nameForm, t)) {
+                score += 100 + Math.max(0, 20 - jpName.length);
+                var latinT = normLatin(t);
+                var romaji = seg.indexOf('(') >= 0
+                  ? normLatin(seg.slice(seg.indexOf('(') + 1)) : '';
+                if (normRaw(t) === normRaw(jpName) ||
+                    normKana(t) === normKana(jpName) ||
+                    (latinT && latinT === romaji)) score += 50;
+              } else if (termMatches(fullForm, t)) score += 10;
+              else if (fuzzy && termFuzzy(nameForm, t)) score += 60;
+              else if (fuzzy && termFuzzy(fullForm, t)) score += 5;
+            });
+            if (score > bestScore) { bestScore = score; best = si; }
+          });
+          return best;
+        }
+        function expandDetailCard(){
+          document.getElementById('dCollapse').classList.remove('is-collapsed');
+          document.getElementById('dWagashi').classList.remove('is-clipped');
+          document.getElementById('dMoreBtn').setAttribute('aria-expanded', 'true');
+          setMoreLabel(true);
+        }
+        function locateInDetailCard(el){
+          if (!el) return;
+          detailCard.scrollTop += el.getBoundingClientRect().top -
+            detailCard.getBoundingClientRect().top - 12;
+        }
         function appendNationalResult(si){
           var b = document.createElement('button');
           b.type = 'button';
@@ -2700,6 +2767,7 @@
             pinnedIndex = NATIONAL_INDEX; show(NATIONAL_INDEX, true);
             var itemBtns = document.querySelectorAll('#dWagashi .wagashi-item');
             if (itemBtns[si]) itemBtns[si].click();
+            locateInDetailCard(itemMini);
             nationalBtn.scrollIntoView({block:'nearest', behavior:'smooth'});
             setTimeout(function(){ if (shownIndex === NATIONAL_INDEX) positionCard(NATIONAL_INDEX); }, 400);
           });
@@ -2724,6 +2792,17 @@
           b.appendChild(w); b.appendChild(s);
           b.addEventListener('click', function(){
             pinnedIndex = i; show(i, true);
+            var si = bestSearchItem(i);
+            if (si >= 0) {
+              expandDetailCard();
+              var itemBtns = document.querySelectorAll('#dWagashi .wagashi-item');
+              if (itemBtns[si]) itemBtns[si].click();
+              locateInDetailCard(itemMini);
+            } else if (terms.some(function(t){ return !isContextTerm(t, d); })) {
+              expandDetailCard();
+              positionCard(i);
+              locateInDetailCard(document.getElementById('dShop'));
+            }
             pathEls[i].scrollIntoView({block:'nearest', behavior:'smooth'});
             setTimeout(function(){ if (shownIndex === i) positionCard(i); }, 400);
           });
